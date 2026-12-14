@@ -4,6 +4,7 @@ import QtQuick.Window
 import QtQuick.Layouts
 import QtQuick.Dialogs
 import "Magnification.js" as Magnification
+import SpaceDock
 
 Item {
     id: root
@@ -166,18 +167,10 @@ Item {
     }
     readonly property int hoveredIndex: {
         if (touchControl.usingTouch) return openMenus === 0 ? touchControl.targetIndex : -1
-        if (!pointerInside || openMenus > 0 || menuPointerReconcilePending || pressedTask >= 0 || dragging || appDrop.containsDrag || externalDropControl.committing || layoutInput.pointerX < viewport.x || layoutInput.pointerX > viewport.x + viewport.width)
+        if (!pointerInside || openMenus > 0 || menuPointerReconcilePending || pressedTask >= 0 || dragging || appDrop.containsDrag || externalDropControl.committing || iconRow.pointerX < viewport.x || iconRow.pointerX > viewport.x + viewport.width)
             return -1
-        let best = -1
-        let distance = Infinity
-        for (let i = 0; i < geometry.items.length; ++i) {
-            const item = geometry.items[i]
-            const left = viewport.x + item.x - viewport.contentX
-            if (left + item.size <= viewport.x || left >= viewport.x + viewport.width) continue
-            const next = Math.abs(layoutInput.pointerX - left - item.size / 2)
-            if (next < distance) { best = i; distance = next }
-        }
-        return best
+        const revision = iconRow.revision
+        return iconRow.nearestItem(iconRow.pointerX, viewport.x - viewport.contentX, viewport.x, viewport.x + viewport.width)
     }
     readonly property var hoveredTask: {
         const revision = delegateRevision
@@ -284,7 +277,6 @@ Item {
     property real amount: 0
     // The layout's inputs. Entering and leaving change both pointerX and
     // amount each frame; solving the layout once for both halves that work.
-    property var layoutInput: ({pointerX: 0, amount: 0})
     property bool layoutInputPending: false
     onPointerXChanged: scheduleLayoutInput()
     onAmountChanged: scheduleLayoutInput()
@@ -295,8 +287,7 @@ Item {
     }
     function applyLayoutInput() {
         layoutInputPending = false
-        if (layoutInput.pointerX !== pointerX || layoutInput.amount !== amount)
-            layoutInput = {pointerX: pointerX, amount: amount}
+        iconRow.setPointer(pointerX, amount)
     }
     property real transitionFrom: 0
     property real transitionTo: 0
@@ -307,27 +298,41 @@ Item {
             + (tooltipSettings.enabled ? tooltipSettings.height + tooltipSettings.gap + tooltipSettings.margin : 0)) <= height
     readonly property bool magnifying: magnification.enabled && magnificationFits && pointerInside
         && (!touchControl.usingTouch || (touchControl.active && touchControl.magnificationReady))
-    // The resting row (every task plus the trash, no insertion gap). Hovering
-    // needs only this layout, so share it rather than solving it three times.
-    readonly property var restingLayout: Magnification.layout(tasks.count + 1, layout.iconSize, layout.spacing,
-        width - groupGap, layout.padding, layoutInput.pointerX - groupGap / 2, layoutInput.amount, magnification.scaleSamples)
-    readonly property var placementGeometry: dragging
-        ? addGroupGap(Magnification.layout(tasks.count, layout.iconSize, layout.spacing,
-            width - groupGap, layout.padding, layoutInput.pointerX - groupGap / 2, layoutInput.amount, magnification.scaleSamples),
+    // The shown row: every task plus the trash, with any insertion gap and the
+    // group gap. Delegates read their slot from it as plain numbers.
+    DockLayout {
+        id: shownRow
+        objectName: "iconRow"
+        count: tasks.count + 1
+        iconSize: root.layout.iconSize
+        spacing: root.layout.spacing
+        padding: root.layout.padding
+        surfaceWidth: root.width
+        scales: root.magnification.scaleSamples
+        groupGap: root.groupGap
+        committedGroupBoundary: root.groupBoundary ? root.groupBoundary.right.index : 0
+        groupBoundary: root.groupBoundarySlot
+        insertionSlot: externalDropControl.slot < 0 && (!root.dragging || root.gapSlot < 0) ? -1
+            : root.dragging ? root.gapSlot : externalDropControl.slot
+        insertionExtra: externalDropControl.slot >= 0 ? 1 : 0
+        insertionAmount: root.dragging ? root.gapAmount : externalDropControl.gapProgress
+        committing: externalDropControl.committing
+        commitWidth: externalDropControl.commitWidth
+        commitProgress: externalDropControl.commitProgress
+        onChanged: root.requestInputUpdate()
+    }
+    property alias iconRow: shownRow
+    // The unparted row for drag and drop targeting: without the dragged task
+    // while reordering, otherwise the committed row.
+    function placementGeometry() {
+        if (!dragging) return iconRow.placement(tasks.count + 1, groupBoundary ? groupBoundary.right.index : 0)
+        return iconRow.placement(tasks.count,
             groupBoundary ? groupBoundary.right.index - (dragFrom < groupBoundary.right.index ? 1 : 0) : 0)
-        : committedGeometry
-    readonly property var insertionGeometry: externalDropControl.slot < 0 && (!dragging || gapSlot < 0)
-        ? restingLayout
-        : Magnification.insertionLayout(tasks.count + 1 + (externalDropControl.slot >= 0 ? 1 : 0), layout.iconSize, layout.spacing,
-            width - groupGap, layout.padding, layoutInput.pointerX - groupGap / 2, layoutInput.amount, magnification.scaleSamples,
-            dragging ? gapSlot : externalDropControl.slot, dragging ? gapAmount : externalDropControl.gapProgress)
-    readonly property var committedGeometry: addGroupGap(restingLayout, groupBoundary ? groupBoundary.right.index : 0)
-    readonly property var geometry: externalDropControl.committing
-        ? {items: committedGeometry.items,
-            width: externalDropControl.commitWidth + (committedGeometry.width - externalDropControl.commitWidth) * externalDropControl.commitProgress}
-        : addGroupGap(insertionGeometry, groupBoundarySlot)
-    readonly property var hoverAreas: Magnification.hoverRects(geometry.items,
-        viewport.x - viewport.contentX, iconBottom, viewport.x, viewport.x + viewport.width)
+    }
+    function hoverAreas() {
+        return iconRow.hoverRects(viewport.x - viewport.contentX, iconBottom, viewport.x, viewport.x + viewport.width)
+    }
+    onIconBottomChanged: requestInputUpdate()
     readonly property var groupBoundary: {
         const revision = delegateRevision
         for (let i = 1; i < tasks.count; ++i) {
@@ -346,20 +351,14 @@ Item {
     readonly property real groupFenceX: {
         if (!groupBoundary) return 0
         if (!dragging) return (groupBoundary.left.x + groupBoundary.left.width + groupBoundary.right.x) / 2
-        const left = geometry.items[groupBoundarySlot - 1]
-        const right = geometry.items[groupBoundarySlot]
-        if (!left || !right) return 0
-        return (left.x + left.size * (left.weight === undefined ? 1 : left.weight) + right.x) / 2
-    }
-    function addGroupGap(source, boundary) {
-        if (!groupBoundary) return source
-        return {items: source.items.map((item, i) => Object.assign({}, item,
-                    {x: item.x + (i >= boundary ? groupGap : 0)})),
-                width: source.width + groupGap}
+        const revision = iconRow.revision
+        const slot = groupBoundarySlot
+        if (slot < 1 || slot >= iconRow.itemCount) return 0
+        return (iconRow.itemX(slot - 1) + iconRow.itemSize(slot - 1) * iconRow.itemWeight(slot - 1) + iconRow.itemX(slot)) / 2
     }
     readonly property real shelfWidth: Math.min(width, (closeAnimation.active
-        ? closeAnimation.startWidth + (geometry.width - closeAnimation.startWidth) * closeAnimation.progress
-        : geometry.width) + 2 * layout.padding)
+        ? closeAnimation.startWidth + (iconRow.width - closeAnimation.startWidth) * closeAnimation.progress
+        : iconRow.width) + 2 * layout.padding)
 
     QtObject {
         id: closeAnimation
@@ -386,7 +385,7 @@ Item {
             }
             if (!ghosts.length) return
             closeMotion.stop()
-            startWidth = root.geometry.width
+            startWidth = iconRow.width
             trashX = trashIcon.mapToItem(presentation, 0, 0).x
             trashSize = trashIcon.width
             closeAnimation.positions = positions
@@ -421,7 +420,7 @@ Item {
             return
         }
         let inside = position.y >= shelf.y && position.y <= height && position.x >= shelf.x && position.x <= shelf.x + shelf.width
-        for (const area of (dragging ? hoverAreas : currentHoverAreas())) {
+        for (const area of (dragging ? hoverAreas() : currentHoverAreas())) {
             inside = inside || (position.x >= area.x && position.x <= area.x + area.width
                 && position.y >= area.y && position.y <= area.y + area.height)
         }
@@ -463,16 +462,7 @@ Item {
             inside = inside || (position.x >= area.x && position.x <= area.x + area.width
                 && position.y >= area.y && position.y <= area.y + area.height)
         if (!inside || position.x < viewport.x || position.x > viewport.x + viewport.width) return -1
-        let best = -1
-        let distance = Infinity
-        for (let i = 0; i < geometry.items.length; ++i) {
-            const item = geometry.items[i]
-            const left = viewport.x + item.x - viewport.contentX
-            if (left + item.size <= viewport.x || left >= viewport.x + viewport.width) continue
-            const next = Math.abs(position.x - left - item.size / 2)
-            if (next < distance) { best = i; distance = next }
-        }
-        return best
+        return iconRow.nearestItem(position.x, viewport.x - viewport.contentX, viewport.x, viewport.x + viewport.width)
     }
     function trackTouch(position) {
         pointerInside = touchIndexAt(position) >= 0
@@ -507,7 +497,6 @@ Item {
         transitionTo = target
         motion.restart()
     }
-    onHoverAreasChanged: requestInputUpdate()
 
     // Mice can report several motions per frame, and each one re-evaluates the
     // magnified layout. Apply only the latest hover motion, once per frame.
@@ -556,7 +545,7 @@ Item {
     }
 
     function currentHoverAreas() {
-        const areas = hoverAreas.slice()
+        const areas = hoverAreas()
         for (let i = 0; i < tasks.count; ++i) {
             const task = tasks.itemAt(i)
             if (!task || (!dragging && task.bounceOffset <= 0)) continue
@@ -671,9 +660,9 @@ Item {
         backend: dockBackend
         tasks: tasks
         viewport: viewport
-        placementGeometry: root.placementGeometry
+        placementSource: root
         surfaceWidth: root.width
-        geometryWidth: root.geometry.width
+        geometryWidth: iconRow.width
         durationMs: root.partingDurationMs
         hoverDelayMs: dragControl.partingHoverDelayMs
         iconSize: root.layout.iconSize
@@ -764,7 +753,7 @@ Item {
         x: (root.width - root.shelfWidth) / 2 + root.layout.padding
         width: Math.max(0, root.shelfWidth - 2 * root.layout.padding)
         height: root.height
-        contentWidth: root.geometry.width
+        contentWidth: iconRow.width
         contentHeight: height
         clip: !root.dragging
         interactive: false
@@ -785,7 +774,7 @@ Item {
         onWidthChanged: { clampScroll(); root.requestInputUpdate() }
         Item {
             id: icons
-            width: root.geometry.width
+            width: iconRow.width
             height: root.height
             Repeater {
                 id: tasks
@@ -812,12 +801,13 @@ Item {
         id: trashIcon
         objectName: "trashIcon"
         parent: icons
-        readonly property var placement: root.geometry.items[root.geometry.items.length - 1] || {x: 0, size: root.layout.iconSize}
+        readonly property real placementX: { const revision = iconRow.revision; return iconRow.itemX(iconRow.itemCount - 1) }
+        readonly property real placementSize: { const revision = iconRow.revision; return iconRow.itemSize(iconRow.itemCount - 1) }
         x: closeAnimation.active
-            ? closeAnimation.trashX + (viewport.x + placement.x - viewport.contentX - closeAnimation.trashX) * closeAnimation.progress - viewport.x + viewport.contentX
-            : placement.x
+            ? closeAnimation.trashX + (viewport.x + placementX - viewport.contentX - closeAnimation.trashX) * closeAnimation.progress - viewport.x + viewport.contentX
+            : placementX
         y: root.iconBottom - height
-        width: closeAnimation.active ? closeAnimation.trashSize + (placement.size - closeAnimation.trashSize) * closeAnimation.progress : placement.size
+        width: closeAnimation.active ? closeAnimation.trashSize + (placementSize - closeAnimation.trashSize) * closeAnimation.progress : placementSize
         height: width
         dock: root
         shelfLip: shelf.lip
@@ -920,11 +910,11 @@ Item {
         settings: root.tooltipSettings
         visible: !root.hideRequested && root.hideOffset === 0 && root.tooltipSettings.enabled
             && (touchControl.usingTouch ? touchControl.labelsReady : root.tooltipReady) && root.hoveredIndex >= 0
-        label: root.hoveredIndex === root.geometry.items.length - 1 ? qsTr("Trash") : root.hoveredTask ? root.hoveredTask.appName : ""
-        targetCenter: root.hoveredIndex === root.geometry.items.length - 1
+        label: root.hoveredIndex === iconRow.itemCount - 1 ? qsTr("Trash") : root.hoveredTask ? root.hoveredTask.appName : ""
+        targetCenter: root.hoveredIndex === iconRow.itemCount - 1
             ? viewport.x + trashIcon.x - viewport.contentX + trashIcon.width / 2
             : root.hoveredTask ? viewport.x + root.hoveredTask.x - viewport.contentX + root.hoveredTask.width / 2 : 0
-        targetTop: root.hoveredIndex === root.geometry.items.length - 1 ? trashIcon.y : root.hoveredTask ? root.hoveredTask.y - root.hoveredTask.bounceOffset : 0
+        targetTop: root.hoveredIndex === iconRow.itemCount - 1 ? trashIcon.y : root.hoveredTask ? root.hoveredTask.y - root.hoveredTask.bounceOffset : 0
     }
     }
 }

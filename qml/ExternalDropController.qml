@@ -8,7 +8,8 @@ Item {
     required property var backend
     required property Item tasks
     required property Item viewport
-    required property var placementGeometry
+    // Provides placementGeometry(): the unparted row used for targeting.
+    required property var placementSource
     required property real surfaceWidth
     required property real geometryWidth
     required property int durationMs
@@ -85,7 +86,7 @@ Item {
     }
     function insertionSlot(point) {
         // Use the unparted layout so opening the gap cannot change its target.
-        const geometry = placementGeometry
+        const geometry = placementSource.placementGeometry()
         const origin = viewport.x - viewport.contentX
         let lastPinned = -1
         for (let i = 0; i < tasks.count; ++i) {
@@ -121,7 +122,7 @@ Item {
     function nearRow(point) {
         const reach = iconSize * 0.2
         const origin = viewport.x - viewport.contentX
-        for (const item of placementGeometry.items) {
+        for (const item of placementSource.placementGeometry().items) {
             if (point.x >= origin + item.x - reach && point.x <= origin + item.x + item.size + reach
                     && point.y >= iconBottom - item.size - reach && point.y <= iconBottom + reach)
                 return true

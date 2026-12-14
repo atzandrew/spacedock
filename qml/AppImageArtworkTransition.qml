@@ -21,7 +21,7 @@ Item {
         return active && (task.appKey === originalKey || targetKeys.indexOf(task.appKey) >= 0)
     }
     function bounds(task) {
-        const geometry = [task.x, task.y, task.width, task.height, task.bounceOffset, dock.geometry, viewport.x, viewport.contentX]
+        const geometry = [task.x, task.y, task.width, task.height, task.bounceOffset, dock.iconRow.revision, viewport.x, viewport.contentX]
         return task.mapToItem(transition, Qt.rect(0, -task.bounceOffset, task.width, task.height))
     }
     function cancel() {

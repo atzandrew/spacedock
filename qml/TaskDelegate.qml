@@ -58,35 +58,29 @@ Item {
         enabled: !dockRoot.dragging && !dockExternalDropControl.committing && dockExternalDropControl.gapProgress === 1 && dockExternalDropControl.acceptedDrag
         NumberAnimation { duration: dockRoot.partingDurationMs; easing.type: Easing.OutCubic }
     }
-    readonly property var placement: {
-        const slot = Math.max(0, Math.min(dockRoot.geometry.items.length - 1, visualSlot))
-        const lower = Math.floor(slot)
-        const a = dockRoot.geometry.items[lower] || {x: 0, size: dockRoot.layout.iconSize}
-        const b = dockRoot.geometry.items[Math.ceil(slot)] || a
-        const progress = slot - lower
-        return {x: a.x + (b.x - a.x) * progress, size: a.size + (b.size - a.size) * progress}
-    }
+    readonly property real placementX: { const revision = dockRoot.iconRow.revision; return dockRoot.iconRow.slotX(visualSlot) }
+    readonly property real placementSize: { const revision = dockRoot.iconRow.revision; return dockRoot.iconRow.slotSize(visualSlot) }
     readonly property bool floating: dockRoot.dragging && dockRoot.dragFrom === index
-    readonly property real finalOrigin: (dockRoot.width - Math.min(dockRoot.width, dockRoot.committedGeometry.width + 2 * dockRoot.layout.padding)) / 2 + dockRoot.layout.padding
+    readonly property real finalOrigin: (dockRoot.width - Math.min(dockRoot.width, dockRoot.iconRow.committedWidth + 2 * dockRoot.layout.padding)) / 2 + dockRoot.layout.padding
     readonly property real commitX: commitStart
-        ? commitStart.x + (finalOrigin + placement.x - dockViewport.contentX - commitStart.x) * dockExternalDropControl.commitProgress
+        ? commitStart.x + (finalOrigin + placementX - dockViewport.contentX - commitStart.x) * dockExternalDropControl.commitProgress
             - dockViewport.x + dockViewport.contentX
-        : finalOrigin + placement.x - dockViewport.x
+        : finalOrigin + placementX - dockViewport.x
     x: floating ? dockRoot.floatingLeft - dockViewport.x + dockViewport.contentX
         : dockExternalDropControl.committing ? commitX
         : dockCloseAnimation.active && closeStart
-            ? closeStart.x + (dockViewport.x + placement.x - dockViewport.contentX - closeStart.x) * dockCloseAnimation.progress - dockViewport.x + dockViewport.contentX
-            : placement.x
+            ? closeStart.x + (dockViewport.x + placementX - dockViewport.contentX - closeStart.x) * dockCloseAnimation.progress - dockViewport.x + dockViewport.contentX
+            : placementX
     z: floating ? 1 : 0
     onXChanged: dockRoot.requestInputUpdate()
     onYChanged: dockRoot.requestInputUpdate()
     y: floating ? dockRoot.floatingTop : dockRoot.iconBottom - height
     width: floating ? dockRoot.floatingSize
         : dockExternalDropControl.committing && commitStart
-            ? commitStart.size + (placement.size - commitStart.size) * dockExternalDropControl.commitProgress
+            ? commitStart.size + (placementSize - commitStart.size) * dockExternalDropControl.commitProgress
             : dockCloseAnimation.active && closeStart
-                ? closeStart.size + (placement.size - closeStart.size) * dockCloseAnimation.progress
-            : placement.size
+                ? closeStart.size + (placementSize - closeStart.size) * dockCloseAnimation.progress
+            : placementSize
     height: width
     TaskArtwork {
         id: icon

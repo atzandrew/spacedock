@@ -500,8 +500,7 @@ private slots:
         // A second x animation would trail the recentering viewport and make
         // the rightmost icon move left before moving out to the right.
         for (auto *task : taskItems(content)) {
-            const auto placement = task->property("placement").value<QJSValue>();
-            QVERIFY(qAbs(task->x() - placement.property("x").toNumber()) < 0.1);
+            QVERIFY(qAbs(task->x() - task->property("placementX").toDouble()) < 0.1);
         }
         QTRY_COMPARE(dropArea->property("gapProgress").toDouble(), 1.0);
         // The window accepts drag tracking over its full surface, but a drop

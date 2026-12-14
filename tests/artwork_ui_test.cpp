@@ -81,7 +81,7 @@ Item {
     id: root
     width: 600; height: 224
     property int delegateRevision: 0
-    property var geometry: ({})
+    property QtObject iconRow: QtObject { property int revision: 0 }
     property var layout: ({reflectionOpacity: 0.2})
     property int partingDurationMs: 120
     property real iconBottom: 200

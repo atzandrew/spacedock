@@ -11,7 +11,7 @@ search for the named property, function or `objectName`.
 |---|---|
 | Any animation speed or delay | `tuning.json` (hot-reloaded; see "Tuning" below) |
 | Icon size, spacing, shelf geometry, reflection strength | `tuning.json` → `layout` |
-| Magnification amount / falloff | `tuning.json` → `magnification.scaleSamples`; math in `qml/Magnification.js` |
+| Magnification amount / falloff | `tuning.json` → `magnification.scaleSamples`; row math in `src/magnification.cpp`, shown row in `src/docklayout.cpp` (`DockLayout`, id `shownRow` in `qml/Main.qml`) |
 | Tooltip look (font, shadow, padding) | `tuning.json` → `tooltip`; drawing in `qml/DockToolTip.qml`, shadow raster in `src/tooltipshadow.cpp` |
 | Launch bounce height / curve | `tuning.json` → `feedback`; player in `qml/Bounce.qml` |
 | Auto-hide timing and reveal strip | `tuning.json` → `autoHide`; state machine in `qml/AutoHideController.qml` |
@@ -65,8 +65,8 @@ warning and the last good settings are kept. Validation and defaults:
 | `DockSettings.qml` / `ApplicationSettings.qml` | Dock preferences and application name/icon editing. |
 | `DockWindow.qml` | Production layer-shell window around `Main`. |
 | `PreviewWindow.qml` | Ordinary window around `Main` for `--preview`, tests and captures. |
-| `Magnification.js` | Pure layout math: icon positions/sizes for a pointer position, insertion gaps, hover rectangles, eased progress. |
-| `Shelf.qml` | Procedural glass shelf. |
+| `Magnification.js` | Scalar helpers for bindings: icon size fitting, whether magnification fits, eased progress. The row itself is solved in C++ (`DockLayout`). |
+| `Shelf.qml` | Procedural glass shelf, drawn with scene-graph shapes (no Canvas repaint per hover frame). |
 | `TaskDelegate.qml` | Per-task geometry, artwork, pointer handling and menus; uses shared dock controllers. |
 | `TaskArtwork.qml` | One icon's artwork, reflection and open fade. |
 | `TrashItem.qml` | Trash icon artwork, reflection, and click handling. |
@@ -100,6 +100,8 @@ warning and the last good settings are kept. Validation and defaults:
 | `appimagestore.h/.cpp` | AppImage desktop entries, selection markers and artwork on disk. Never runs AppImages. |
 | `loginsettings.h` | Installed launcher validation and user autostart entry management; unavailable for development/preview runs. |
 | `singleinstance.h` | Shared runtime lock for installed/development docks, with stale-process recovery. |
+| `magnification.h/.cpp` | Pure row math: icon positions/sizes for a pointer position, insertion gaps, group gap, hover rectangles. |
+| `docklayout.h/.cpp` | `DockLayout` (QML `import SpaceDock`): the shown icon row, solved once per frame; delegates read per-slot numbers, drag/drop reads `placement()`. Registered at startup. |
 | `tuning.h/.cpp` | Loads, validates and hot-reloads `tuning.json`. |
 | `tooltipshadow.h/.cpp` | Cached tooltip shadow images. |
 | `docklifecycle.h/.cpp` | Routes quit requests and Unix signals through the exit animation. |
@@ -110,7 +112,7 @@ warning and the last good settings are kept. Validation and defaults:
 
 | File | Covers |
 |---|---|
-| `magnification_test.cpp` | `Magnification.js` math. |
+| `magnification_test.cpp` | Row math (`src/magnification.cpp`), `DockLayout`, and the `Magnification.js` helpers. |
 | `magnification_ui_test.cpp` | Live UI: geometry, menus, folder views, settings, trash confirmation, lifecycle and drag/drop. |
 | `touch_ui_test.cpp` | Native Qt touch events: release activation, staged holds, sliding, context menus, cancellation and mouse separation. |
 | `artwork_ui_test.cpp` | Artwork, tooltips, bounce survival across task replacement, shadow cache. |

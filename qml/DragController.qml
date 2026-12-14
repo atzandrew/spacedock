@@ -95,7 +95,10 @@ Item {
     property int releaseStructureRevision: 0
     property int landingDurationMs: magnification.enterDurationMs
     property bool returningHome: false
-    readonly property var dropPlacement: dock.geometry.items[dragTo] || {x: 0, size: layout.iconSize}
+    readonly property var dropPlacement: {
+        const revision = dock.iconRow.revision
+        return {x: dock.iconRow.itemX(dragTo), size: dock.iconRow.itemSize(dragTo)}
+    }
     readonly property real floatingLeft: settling && !removing
         ? releasePlacement.x + (viewport.x - viewport.contentX + dropPlacement.x - releasePlacement.x) * settleProgress
         : dragCenter - (grabX - pickupOffsetX * (1 - pickupProgress)) * dragScaleRatio
@@ -252,8 +255,7 @@ Item {
 
     // --- Targeting ---
 
-    function placementBoundary(slot) {
-        const items = dock.placementGeometry.items
+    function placementBoundary(slot, items) {
         if (!items.length) return 0
         if (slot === 0) return items[0].x
         const previous = items[slot - 1]
@@ -271,7 +273,7 @@ Item {
         const bottom = top + floatingSize
         const reach = layout.iconSize * 0.2
         const iconBottom = dock.iconBottom
-        const geometry = dock.placementGeometry
+        const geometry = dock.placementGeometry()
         let near = false
         // Hit-test the unparted layout. Animated delegates move in response to
         // this decision and must never feed back into their own hover target.
@@ -291,12 +293,12 @@ Item {
         let distance = Infinity
         if (near) for (let i = 0; i < tasks.count; ++i) {
             if (!tasks.itemAt(i) || (tasks.itemAt(dragFrom).pinned && !tasks.itemAt(i).pinned)) continue
-            const delta = Math.abs(left + floatingSize / 2 - origin - placementBoundary(i))
+            const delta = Math.abs(left + floatingSize / 2 - origin - placementBoundary(i, geometry.items))
             if (delta < distance) { distance = delta; nearest = i }
         }
         // Small pointer tremors around a slot boundary retain the current slot.
         if (near && placementCandidate >= 0 && nearest >= 0) {
-            const previousDistance = Math.abs(left + floatingSize / 2 - origin - placementBoundary(placementCandidate))
+            const previousDistance = Math.abs(left + floatingSize / 2 - origin - placementBoundary(placementCandidate, geometry.items))
             if (previousDistance <= distance + layout.iconSize * 0.2) nearest = placementCandidate
         }
         if (nearest === placementCandidate) return
@@ -305,9 +307,17 @@ Item {
         dragTo = -1
         if (nearest >= 0) partingHover.start()
     }
+    // Retarget when the unparted row moves under a still icon. The opening
+    // gap itself must not feed back into the target it is opening for.
+    Connections {
+        target: drag.dock.iconRow
+        function onPlacementChanged() { if (drag.dragging && !drag.settling) Qt.callLater(drag.updateDragTarget) }
+    }
     Connections {
         target: drag.dock
-        function onPlacementGeometryChanged() { if (drag.dragging && !drag.settling) Qt.callLater(drag.updateDragTarget) }
+        function onGroupBoundaryChanged() { if (drag.dragging && !drag.settling) Qt.callLater(drag.updateDragTarget) }
+        function onDragFromChanged() { if (drag.dragging && !drag.settling) Qt.callLater(drag.updateDragTarget) }
+        function onDraggingChanged() { if (drag.dragging && !drag.settling) Qt.callLater(drag.updateDragTarget) }
     }
     onPickupProgressChanged: if (dragging && !settling) Qt.callLater(updateDragTarget)
 

@@ -105,7 +105,10 @@ MultiPointTouchArea {
         function onHideOffsetChanged() { if (control.active && !control.consumed) Qt.callLater(control.refreshPosition) }
         function onWidthChanged() { if (control.active && !control.consumed) Qt.callLater(control.refreshPosition) }
         function onHeightChanged() { if (control.active && !control.consumed) Qt.callLater(control.refreshPosition) }
-        function onGeometryChanged() { if (control.active && !control.consumed) Qt.callLater(control.refreshPosition) }
+    }
+    Connections {
+        target: control.dock.iconRow
+        function onChanged() { if (control.active && !control.consumed) Qt.callLater(control.refreshPosition) }
     }
     Connections {
         target: dockBackend
