@@ -24,7 +24,8 @@ sudo apt-get install \
     qml6-module-org-kde-layershell qml6-module-org-kde-iconthemes \
     qml6-module-qtqml-workerscript qml6-module-qtquick \
     qml6-module-qtquick-controls qml6-module-qtquick-dialogs \
-    qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window
+    qml6-module-qtquick-layouts qml6-module-qtquick-shapes qml6-module-qtquick-templates \
+    qml6-module-qtquick-window
 
 "$spacedock_root/tools/install.sh" --build-dir "$spacedock_build" --prefix "$spacedock_prefix"
 
