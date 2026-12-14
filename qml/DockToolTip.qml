@@ -19,26 +19,31 @@ Item {
     // Label, width and elision settle in separate binding steps. Request the
     // shadow once they have settled, and only while shown: each intermediate
     // combination missed the cache and blurred a new raster on the loader
-    // thread for every icon the pointer crossed.
-    readonly property string shadowSpec: visible && label !== "" ? JSON.stringify({
-        text: metrics.elidedText(tooltip.label, Qt.ElideRight, caption.width),
-        width: width, height: height, dpr: Screen.devicePixelRatio,
-        family: caption.font.family, fontSize: caption.font.pixelSize,
-        weight: caption.font.weight, baseline: caption.y + caption.baselineOffset,
-        blur: tooltip.settings.shadowBlur, coreBlur: tooltip.settings.shadowCoreBlur,
-        offset: tooltip.settings.shadowOffset, strength: tooltip.settings.shadowStrength,
-        sourceScale: tooltip.settings.shadowSourceScale
-    }) : ""
+    // thread for every icon the pointer crossed. The inputs only trigger the
+    // request; elision and the cache key are computed once, when it runs.
+    readonly property var shadowInputs: [visible, label, width, height, Screen.devicePixelRatio,
+        caption.font, caption.width, caption.y, caption.baselineOffset, settings]
     property string shadowSource: ""
     property bool shadowUpdatePending: false
-    onShadowSpecChanged: {
+    onShadowInputsChanged: {
         if (shadowUpdatePending) return
         shadowUpdatePending = true
         Qt.callLater(updateShadow)
     }
+    function shadowSpec() {
+        return JSON.stringify({
+            text: metrics.elidedText(tooltip.label, Qt.ElideRight, caption.width),
+            width: width, height: height, dpr: Screen.devicePixelRatio,
+            family: caption.font.family, fontSize: caption.font.pixelSize,
+            weight: caption.font.weight, baseline: caption.y + caption.baselineOffset,
+            blur: tooltip.settings.shadowBlur, coreBlur: tooltip.settings.shadowCoreBlur,
+            offset: tooltip.settings.shadowOffset, strength: tooltip.settings.shadowStrength,
+            sourceScale: tooltip.settings.shadowSourceScale
+        })
+    }
     function updateShadow() {
         shadowUpdatePending = false
-        shadowSource = shadowSpec ? "image://tooltipshadows/" + encodeURIComponent(shadowSpec) : ""
+        shadowSource = visible && label !== "" ? "image://tooltipshadows/" + encodeURIComponent(shadowSpec()) : ""
     }
     Image {
         id: shadow

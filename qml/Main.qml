@@ -185,10 +185,11 @@ Item {
     }
     function scheduleTooltip() {
         tooltipDelay.stop()
-        tooltipReady = false
-        if (touchControl.usingTouch || !tooltipSettings.enabled || hoveredIndex < 0) return
-        if (tooltipSettings.delayMs === 0) tooltipReady = true
-        else tooltipDelay.start()
+        // With no delay, stay shown across icons: hiding and showing again on
+        // every crossing re-evaluated the whole tooltip twice per icon.
+        if (touchControl.usingTouch || !tooltipSettings.enabled || hoveredIndex < 0) tooltipReady = false
+        else if (tooltipSettings.delayMs === 0) tooltipReady = true
+        else { tooltipReady = false; tooltipDelay.start() }
     }
     onHoveredIndexChanged: scheduleTooltip()
     onTooltipSettingsChanged: scheduleTooltip()
