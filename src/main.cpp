@@ -97,6 +97,8 @@ int main(int argc, char **argv)
     parser.addOption({"capture-preview", "Save a development preview image and exit.", "path"});
     parser.addOption({"launch-test", "Add the real three-second startup test app to this dock session."});
     parser.addOption({"trace-tasks", "Print observed running/startup/active state transitions for diagnosis."});
+    // Not "style": QApplication consumes that one.
+    parser.addOption({"dock-style", "Start with this style (classic or mavericks).", "name"});
     parser.addOption({"trace-drops", "Print native drag payload types and pin validation/results (no URL contents)."});
     parser.addOption({"check-reorder", "Check real task-model reorder permutations using disposable pins, without dock surfaces."});
     parser.addOption({"trace-drag", "Compare native pointer, mapped input and artwork grab positions during icon movement."});
@@ -122,6 +124,7 @@ int main(int argc, char **argv)
         return 1;
     }
     Tuning tuning(tuningPath, nullptr, !preview && !checkReorder);
+    if (parser.isSet("dock-style")) tuning.setStyle(parser.value("dock-style"));
     // Opt-in QML profiling: SPACEDOCK_QML_PROFILE=<port> accepts qmlprofiler.
     if (const int port = qEnvironmentVariableIntValue("SPACEDOCK_QML_PROFILE"); port > 0) {
         QQmlDebuggingEnabler::enableDebugging(true);

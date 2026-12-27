@@ -16,6 +16,7 @@ class Tuning : public QObject {
     Q_PROPERTY(double defaultSize READ defaultSize NOTIFY changed)
     Q_PROPERTY(double magnificationScale READ magnificationScale WRITE setMagnificationScale NOTIFY changed)
     Q_PROPERTY(double artworkSize READ artworkSize NOTIFY changed)
+    Q_PROPERTY(QString style READ style WRITE setStyle NOTIFY changed)
     Q_PROPERTY(bool bringAllWindows READ bringAllWindows WRITE setBringAllWindows NOTIFY changed)
 public:
     explicit Tuning(QString path, QObject *parent = nullptr, bool persistSettings = false);
@@ -39,6 +40,9 @@ public:
     Q_INVOKABLE void setMagnificationScale(double value);
     Q_INVOKABLE void setMagnificationEnabled(bool enabled);
     Q_INVOKABLE void setAutoHideEnabled(bool enabled);
+    // "classic" or "mavericks".
+    QString style() const { return m_style; }
+    Q_INVOKABLE void setStyle(const QString &style);
     bool bringAllWindows() const { return m_bringAllWindows; }
     Q_INVOKABLE void setBringAllWindows(bool enabled);
 signals:
@@ -60,7 +64,9 @@ private:
     int m_magnificationEnabled = -1;
     int m_autoHideEnabled = -1;
     bool m_bringAllWindows = false;
+    QString m_style = QStringLiteral("classic");
     QTimer m_saveTimer;
+    QVariantMap styledLayout() const;
     void saveSettings();
     void writeSettings();
     double surfaceHeightForSize(double size) const;

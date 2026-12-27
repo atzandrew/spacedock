@@ -9,7 +9,10 @@ Item {
     TaskArtwork {
         id: trashArtwork
         anchors.fill: parent
-        source: dockBackend.trash.full ? "qrc:/assets/icons/trash_full.png" : "qrc:/assets/icons/trash_empty.png"
+        // The Mavericks style follows the icon theme, like the other icons.
+        source: tuning.style === "mavericks"
+            ? "image://tasks/theme/" + (dockBackend.trash.full ? "user-trash-full" : "user-trash")
+            : dockBackend.trash.full ? "qrc:/assets/icons/trash_full.png" : "qrc:/assets/icons/trash_empty.png"
         sourceSize: Qt.size(Math.ceil(tuning.artworkSize * dock.magnification.scaleSamples[0]),
                             Math.ceil(tuning.artworkSize * dock.magnification.scaleSamples[0]))
         opacity: dock.trashHover || trashClick.pressed ? 0.55 : 1
@@ -22,7 +25,8 @@ Item {
         opacity: dock.layout.reflectionOpacity
         TaskArtwork {
             width: trash.width; height: trash.height
-            source: trashArtwork.source; sourceSize: trashArtwork.sourceSize
+            source: dock.reflectionSource(trashArtwork.source)
+            sourceSize: trashArtwork.sourceSize
             mirrorVertically: true
             opacity: trashClick.pressed ? 0.55 : 1
         }

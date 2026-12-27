@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Window
+import QtQuick.Shapes
 import QtQuick.Layouts
 import QtQuick.Dialogs
 import "Magnification.js" as Magnification
@@ -30,6 +31,10 @@ Item {
         for (const key of ["iconSize", "spacing", "padding", "shelfHeight", "shelfDepth", "perspectiveInset", "shelfLip", "iconBaselineInset"])
             adjusted[key] = original[key] * ratio
         return adjusted
+    }
+    function reflectionSource(source) {
+        return tuning.style === "mavericks"
+            ? source.toString().replace("image://tasks/", "image://tasks/reflection/") : source
     }
     readonly property var autoHideSettings: tuning.autoHide
     property alias autoHideEnabled: autoHideControl.autoHideEnabled
@@ -713,7 +718,7 @@ Item {
             opacity: root.layout.reflectionOpacity * (1 - closeAnimation.progress)
             TaskArtwork {
                 width: parent.width; height: width
-                source: modelData.source
+                source: root.reflectionSource(modelData.source)
                 sourceSize: Qt.size(Math.ceil(tuning.artworkSize * root.magnification.scaleSamples[0]),
                     Math.ceil(tuning.artworkSize * root.magnification.scaleSamples[0]))
                 placeholder: modelData.placeholder
@@ -732,6 +737,7 @@ Item {
         height: root.layout.shelfDepth
         inset: root.layout.perspectiveInset
         lip: root.layout.shelfLip
+        mavericks: tuning.style === "mavericks"
         onXChanged: root.requestInputUpdate()
         onWidthChanged: root.requestInputUpdate()
     }
@@ -891,18 +897,48 @@ Item {
         }
     }
     Item {
+        id: groupSeparator
         objectName: "taskGroupSeparator"
-        opacity: 0.8
+        readonly property bool upright: !shelf.mavericks
+        opacity: upright ? 0.8 : 1
         visible: root.groupBoundary !== null
         x: root.groupBoundary ? viewport.x - viewport.contentX
             + root.groupFenceX - width / 2 : 0
-        y: root.iconBottom - height + 11
-        width: 3
-        height: root.layout.iconSize * 0.65
+        y: upright ? root.iconBottom - height + 11 : shelf.y + (shelf.height - shelf.lip - height) / 2
+        width: upright ? 3 : height * 0.44
+        height: upright ? root.layout.iconSize * 0.65 : (shelf.height - shelf.lip) * 0.88
         // Match the slope of the shelf's right-hand perspective edge.
-        rotation: -Math.atan2(shelf.rearInset, Math.max(1, shelf.height - shelf.lip)) * 180 / Math.PI
-        Rectangle { width: 2; height: parent.height; color: "#616161"; antialiasing: true }
-        Rectangle { x: 2; width: 1; height: parent.height; color: "#b8b8b8"; antialiasing: true }
+        rotation: upright ? -Math.atan2(shelf.rearInset, Math.max(1, shelf.height - shelf.lip)) * 180 / Math.PI : 0
+        // Mavericks: a slanted groove that widens towards the front, lit on
+        // its right-hand side.
+        Shape {
+            id: groove
+            anchors.fill: parent
+            visible: shelf.mavericks
+            preferredRendererType: Shape.CurveRenderer
+            readonly property real broad: height * 0.06
+            ShapePath {
+                strokeWidth: -1
+                fillColor: "#28000000"
+                startX: 0; startY: 0
+                PathLine { x: groove.broad * 0.3; y: 0 }
+                PathLine { x: groove.width; y: groove.height }
+                PathLine { x: groove.width - groove.broad; y: groove.height }
+                PathLine { x: 0; y: 0 }
+            }
+            ShapePath {
+                strokeColor: "#30000000"; strokeWidth: 0.75; fillColor: "transparent"
+                startX: 0; startY: 0
+                PathLine { x: groove.width - groove.broad; y: groove.height }
+            }
+            ShapePath {
+                strokeColor: "#40ffffff"; strokeWidth: 0.75; fillColor: "transparent"
+                startX: groove.broad * 0.3; startY: 0
+                PathLine { x: groove.width; y: groove.height }
+            }
+        }
+        Rectangle { visible: groupSeparator.upright; width: 2; height: parent.height; color: "#616161"; antialiasing: true }
+        Rectangle { visible: groupSeparator.upright; x: 2; width: 1; height: parent.height; color: "#b8b8b8"; antialiasing: true }
     }
     DockToolTip {
         id: tooltip

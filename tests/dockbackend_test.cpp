@@ -254,6 +254,13 @@ private slots:
                 QCOMPARE(pixel.alpha(), original.pixelColor(x, y).alpha());
             }
         }
+        const auto reflection = provider.requestPixmap("reflection/1/0", &reported, QSize(200, 200)).toImage();
+        QCOMPARE(reflection.size(), QSize(200, 200));
+        for (int x = 0; x < reflection.width(); x += 7) QCOMPARE(reflection.pixelColor(x, 199).alpha(), 0);
+        QVERIFY(reflection.pixelColor(100, 100).alpha() > 200);
+        // The Trash always has an image, whatever the icon theme offers.
+        for (const auto *name : {"theme/user-trash", "theme/user-trash-full", "reflection/theme/user-trash"})
+            QVERIFY(!provider.requestPixmap(name, &reported, QSize(200, 200)).isNull());
         const auto second = provider.requestPixmap("1/0", &reported, QSize(200, 200));
         QCOMPARE(second.cacheKey(), first.cacheKey());
         const auto changed = provider.requestPixmap("2/0", &reported, QSize(200, 200));

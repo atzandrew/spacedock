@@ -3,7 +3,7 @@
   "provenance": "Static geometry estimated from the private dock crop. Magnification is a low-confidence visual fit to a private 640x360 web-video excerpt; replace with direct measurements when available. Source display scale and dock preferences are unknown.",
   "layout": {
     "iconSize": 48,
-    "spacing": 0,
+    "spacing": 2,
     "padding": 16,
     "surfaceHeight": 224,
     "shelfHeight": 76,
@@ -243,6 +243,22 @@
         "shadowSourceScale": 0.8
       },
       "method": "Restore earlier blur radii and scale only the source glyph mask to 80 percent around the text line center. Visible label retains its size and placement."
+    },
+    {
+      "source": "User-supplied Mavericks dock screenshot, 761x247 pixels",
+      "adjustment": {
+        "spacing": {
+          "previous": 0,
+          "current": 2
+        }
+      },
+      "method": "Visible icon widths of 55-57px divided by the artwork's opaque fraction (0.91) give a 61.5px icon at a 64.2px pitch: a gap of about 4 percent of the icon size, or 2px at 48px.",
+      "uncertainty": "Approximate (+/- 0.5 source pixel per icon edge)."
+    },
+    {
+      "source": "Mavericks style: the same 761x247 dock screenshot",
+      "method": "Shelf rear edge y=198, front line y=243, bottom y=247, left edge x=52 at the rear and x=25 at the front, 61.5px icons whose canvas ends near y=229. Lengths scaled by 48/61.5 and rounded; the values live in Tuning::styledLayout(). Glass opacity solved from the red channel over near-zero-red wallpaper, assuming a white overlay; green agrees within a few levels. Reflection opacity from saturated icon colors.",
+      "uncertainty": "One JPEG over one wallpaper. The original also blurs what is behind the shelf; this style does not."
     },
     {
       "source": "Engineering prototype for auto-hide; no reference measurement available",

@@ -189,6 +189,27 @@ private slots:
         QVERIFY(tuning.reload());
         QCOMPARE(tuning.motion(), expected);
     }
+    void styleChangesLayoutAndPersists() {
+        QTemporaryDir directory;
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, directory.path());
+        {
+            Tuning tuning(":/tuning.json", nullptr, true);
+            const auto classic = tuning.layout();
+            QCOMPARE(tuning.style(), QString("classic"));
+            tuning.setStyle("unknown");
+            QCOMPARE(tuning.style(), QString("classic"));
+            tuning.setStyle("mavericks");
+            const auto layout = tuning.layout();
+            QVERIFY(layout["shelfDepth"] != classic["shelfDepth"]);
+            QCOMPARE(layout["iconSize"], classic["iconSize"]);
+            QCOMPARE(layout["spacing"], classic["spacing"]);
+            tuning.setSize(96);
+            QCOMPARE(tuning.layout()["shelfDepth"].toDouble(), layout["shelfDepth"].toDouble() * 2);
+        }
+        Tuning restored(":/tuning.json", nullptr, true);
+        QCOMPARE(restored.style(), QString("mavericks"));
+    }
     void reloadsAfterAtomicReplacement() {
         QTemporaryDir directory;
         const auto path = directory.filePath("tuning.json");

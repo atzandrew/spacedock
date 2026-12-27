@@ -122,7 +122,7 @@ Item {
         TaskArtwork {
             x: transition.drawnBounds.width * 0.25
             width: transition.drawnBounds.width; height: transition.drawnBounds.height
-            source: incoming.source; mirrorVertically: true
+            source: transition.dock.reflectionSource(incoming.source); mirrorVertically: true
             opacity: incoming.opacity
         }
     }

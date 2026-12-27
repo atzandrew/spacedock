@@ -86,6 +86,14 @@ Window {
                     opacity: 0.7
                 }
             }
+            Label { text: qsTr("Style") }
+            ComboBox {
+                objectName: "styleSetting"
+                Layout.fillWidth: true
+                model: ["Classic", "Mavericks"]
+                currentIndex: tuning.style === "mavericks" ? 1 : 0
+                onActivated: tuning.setStyle(currentIndex === 1 ? "mavericks" : "classic")
+            }
             Label { text: qsTr("Magnification") }
             ColumnLayout {
                 Layout.fillWidth: true

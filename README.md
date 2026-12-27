@@ -39,6 +39,11 @@ Changes since 0.5.1:
 * Right-click menus for applications and folders, including application actions and recent files
 * Localization that follows the system language at startup. Translations have only been validated by AI and have not been reviewed by native speakers; corrections are welcome.
 
+### Styles
+
+Choose Classic or Mavericks under Style in Dock Settings. Both are drawn by
+SpaceDock. The Mavericks style takes its Trash icon from your icon theme.
+
 ### Touch controls
 
 Lift your finger to activate the item underneath it. Hold for 0.15 seconds to

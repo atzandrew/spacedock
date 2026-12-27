@@ -16,7 +16,7 @@ set(DOCK_UI_RESOURCES
     qml/AppImageSetupMenu.qml qml/TaskArtwork.qml qml/AppImageArtworkTransition.qml
     qml/TaskMenu.qml qml/TaskDelegate.qml qml/FolderView.qml qml/TrashItem.qml qml/DockMenu.qml qml/DockMenuItem.qml
     qml/DockMenuSeparator.qml qml/DockToolTip.qml qml/Bounce.qml qml/Magnification.js
-    qml/Shelf.qml qml/DockWindow.qml qml/PreviewWindow.qml tuning.json)
+    qml/Shelf.qml qml/RunningLight.qml qml/DockWindow.qml qml/PreviewWindow.qml tuning.json)
 set(DOCK_ARTWORK_RESOURCES
     assets/icons/appimage_closed.png assets/icons/appimage_open.png
     assets/icons/trash_empty.png assets/icons/trash_full.png)

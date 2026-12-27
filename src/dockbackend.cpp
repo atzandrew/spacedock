@@ -1000,11 +1000,13 @@ QPixmap TaskIcons::requestPixmap(const QString &id, QSize *size, const QSize &re
         if (!pixmap.isNull()) m_cache.insert(key, new QPixmap(pixmap), qMax(1, int((qint64(pixmap.width()) * pixmap.height() * 4 + 1023) / 1024)));
         return pixmap;
     }
-    const bool theme = id.startsWith("theme/");
+    const bool reflection = id.startsWith("reflection/");
+    const QString themeId = reflection ? id.mid(11) : id;
+    const bool theme = themeId.startsWith("theme/");
     const bool defaultOnly = id.startsWith("default/");
     const bool grayscale = id.startsWith("gray/");
-    const QString identity = theme ? id : m_backend->iconCacheIdentity(id.section('/', -1).toInt(), defaultOnly);
-    const QString key = (grayscale ? QStringLiteral("gray/") : QString()) + identity + QLatin1Char('/') + QString::number(pixels.width()) + QLatin1Char('x') + QString::number(pixels.height());
+    const QString identity = theme ? QIcon::themeName() + QLatin1Char('/') + themeId : m_backend->iconCacheIdentity(id.section('/', -1).toInt(), defaultOnly);
+    const QString key = (grayscale ? QStringLiteral("gray/") : reflection ? QStringLiteral("reflection/") : QString()) + identity + QLatin1Char('/') + QString::number(pixels.width()) + QLatin1Char('x') + QString::number(pixels.height());
     if (const auto *cached = m_cache.object(key)) {
         if (size) *size = cached->size();
         return *cached;
@@ -1012,7 +1014,14 @@ QPixmap TaskIcons::requestPixmap(const QString &id, QSize *size, const QSize &re
     const bool trace = qEnvironmentVariableIsSet("SPACEDOCK_PROFILE_RESIZE");
     QElapsedTimer timer;
     if (trace) timer.start();
-    auto pixmap = id.startsWith("theme/") ? QIcon::fromTheme(QUrl::fromPercentEncoding(id.mid(6).toUtf8())).pixmap(pixels, 1.0)
+    // Themes without a Trash icon get the dock's own.
+    const auto themed = [&](const QString &name) {
+        const bool full = name == QLatin1String("user-trash-full");
+        const QIcon fallback = full || name == QLatin1String("user-trash")
+            ? QIcon(full ? ":/assets/icons/trash_full.png" : ":/assets/icons/trash_empty.png") : QIcon();
+        return QIcon::fromTheme(name, fallback).pixmap(pixels, 1.0);
+    };
+    auto pixmap = theme ? themed(QUrl::fromPercentEncoding(themeId.mid(6).toUtf8()))
         : id.startsWith("default/") ? m_backend->defaultIcon(id.section('/', -1).toInt(), pixels)
         : m_backend->icon(id.section('/', -1).toInt(), pixels);
     if (grayscale && !pixmap.isNull()) {
@@ -1024,6 +1033,24 @@ QPixmap TaskIcons::requestPixmap(const QString &id, QSize *size, const QSize &re
                 const int gray = qGray(pixel);
                 line[x] = qRgba(gray, gray, gray, qAlpha(pixel));
             }
+        }
+        pixmap = QPixmap::fromImage(image);
+    }
+    // A soft reflection that fades in below the icon. Blurring once here, by
+    // scaling down and back up, keeps it free while the dock magnifies.
+    if (reflection && !pixmap.isNull()) {
+        const QSize full = pixmap.size();
+        auto image = pixmap.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied)
+            .scaled(full.boundedTo(QSize(20, 20)), Qt::IgnoreAspectRatio, Qt::SmoothTransformation)
+            .scaled(full, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+        for (int y = 0; y < image.height(); ++y) {
+            const double depth = double(image.height() - 1 - y) / image.height();
+            const int strength = qRound(255 * std::clamp((depth - 0.03) / 0.14, 0.0, 1.0));
+            if (strength == 255) continue;
+            auto *line = reinterpret_cast<QRgb *>(image.scanLine(y));
+            for (int x = 0; x < image.width(); ++x)
+                line[x] = qRgba(qRed(line[x]) * strength / 255, qGreen(line[x]) * strength / 255,
+                    qBlue(line[x]) * strength / 255, qAlpha(line[x]) * strength / 255);
         }
         pixmap = QPixmap::fromImage(image);
     }

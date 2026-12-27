@@ -129,7 +129,7 @@ Item {
             height: task.height
             y: task.bounceOffset
             sourceSize: icon.sourceSize
-            source: task.iconUrl
+            source: dockRoot.reflectionSource(task.iconUrl)
             grayscaleSource: "image://tasks/gray/" + dockBackend.revision + "/" + task.index
             grayscaleProgress: task.folderOpenProgress
             mirrorVertically: true
@@ -138,6 +138,16 @@ Item {
             openProgress: icon.openProgress
             animateOpening: false
         }
+    }
+    readonly property bool indicated: !task.floating && (task.running || task.loading || task.launchFeedback || task.attention)
+        && dockRoot.layout.showIndicators
+    // The light sits on the shelf's front edge, down to the screen's edge.
+    Loader {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: task.height + dockRoot.layout.iconBaselineInset - height
+        active: dockShelf.mavericks
+        visible: task.indicated
+        sourceComponent: RunningLight { objectName: "runningLight"; unit: dockShelf.lip / 4 }
     }
     Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -148,7 +158,7 @@ Item {
             GradientStop { position: 0.5; color: "#ddc4efff" }
             GradientStop { position: 1; color: "#00c4efff" }
         }
-        visible: !task.floating && (task.running || task.loading || task.launchFeedback || task.attention) && dockRoot.layout.showIndicators
+        visible: task.indicated && !dockShelf.mavericks
         Rectangle {
             anchors.centerIn: parent
             width: 5; height: 3; radius: 1.5
@@ -159,7 +169,10 @@ Item {
     MouseArea {
         id: click
         objectName: "taskMouseArea"
-        width: task.width
+        // Meet the neighbours halfway, so the gap between icons is not dead.
+        readonly property real reach: dockRoot.layout.spacing / 2
+        x: -reach
+        width: task.width + 2 * reach
         height: task.height + task.bounceOffset
         y: -task.bounceOffset
         acceptedButtons: Qt.LeftButton | Qt.RightButton

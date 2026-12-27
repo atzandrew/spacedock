@@ -36,6 +36,7 @@ Tuning::Tuning(QString path, QObject *parent, bool persistSettings) : QObject(pa
         if (settings.contains("Dock/magnification")) m_magnificationEnabled = settings.value("Dock/magnification").toBool();
         if (settings.contains("Dock/autoHide")) m_autoHideEnabled = settings.value("Dock/autoHide").toBool();
         m_bringAllWindows = settings.value("Dock/bringAllWindows", false).toBool();
+        if (settings.value("Dock/style").toString() == QLatin1String("mavericks")) m_style = QStringLiteral("mavericks");
         m_saveTimer.setSingleShot(true);
         m_saveTimer.setInterval(250);
         connect(&m_saveTimer, &QTimer::timeout, this, &Tuning::writeSettings);
@@ -58,18 +59,36 @@ void Tuning::writeSettings()
     if (m_magnificationEnabled >= 0) settings.setValue("Dock/magnification", bool(m_magnificationEnabled));
     if (m_autoHideEnabled >= 0) settings.setValue("Dock/autoHide", bool(m_autoHideEnabled));
     settings.setValue("Dock/bringAllWindows", m_bringAllWindows);
+    settings.setValue("Dock/style", m_style);
 }
 
 double Tuning::size() const { return m_size > 0 ? m_size : m_layout.value("iconSize").toDouble(); }
 
-QVariantMap Tuning::layout() const
+// Proportions measured from a Mavericks dock with 61.5px icons, normalized to
+// the 48px layout: see tuning.json. The lip holds the bright front line too.
+QVariantMap Tuning::styledLayout() const
 {
     auto result = m_layout;
+    if (m_style == QLatin1String("mavericks")) {
+        result["padding"] = 24;
+        result["shelfDepth"] = 39;
+        result["perspectiveInset"] = 21;
+        result["shelfLip"] = 4;
+        result["iconBaselineInset"] = 14;
+        result["reflectionOpacity"] = 0.38;
+    }
+    return result;
+}
+
+QVariantMap Tuning::layout() const
+{
+    auto result = styledLayout();
+    const auto base = result;
     if (m_size <= 0 && m_animationSurfaceHeight <= 0 && m_magnificationScale <= 0) return result;
     const double currentSize = size();
     const double ratio = currentSize / m_layout.value("iconSize").toDouble();
     for (const auto *key : {"spacing", "padding", "shelfHeight", "shelfDepth", "perspectiveInset", "shelfLip", "iconBaselineInset"})
-        result[key] = m_layout.value(key).toDouble() * ratio;
+        result[key] = base.value(key).toDouble() * ratio;
     result["iconSize"] = currentSize;
     result["surfaceHeight"] = std::max(surfaceHeightForSize(currentSize), m_animationSurfaceHeight);
     return result;
@@ -164,6 +183,11 @@ void Tuning::setAutoHideEnabled(bool enabled) {
 void Tuning::setBringAllWindows(bool enabled) {
     if (m_bringAllWindows == enabled) return;
     m_bringAllWindows = enabled; emit changed(); saveSettings();
+}
+
+void Tuning::setStyle(const QString &style) {
+    if (m_style == style || (style != QLatin1String("classic") && style != QLatin1String("mavericks"))) return;
+    m_style = style; emit changed(); saveSettings();
 }
 
 bool Tuning::reload()
